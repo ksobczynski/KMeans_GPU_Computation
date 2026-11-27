@@ -1,7 +1,7 @@
-#include "parsing.h"
+#include "reader.h"
 #include <stdexcept>
 
-namespace Parse {
+namespace Reader {
 std::vector<double> parseText(FILE *f, int &N, int &d, int &k) {
   if (fscanf(f, "%d %d %d", &N, &d, &k) != 3) {
     throw std::runtime_error("Wrong data format");
@@ -21,4 +21,4 @@ bool isDataValid(int N, int d, int k) {
          k <= N;
 }
 
-} // namespace Parse
+} // namespace Reader
