@@ -11,10 +11,10 @@ Result kmeansCpu(const Dataset &ds) {
   std::vector<int> count = std::vector<int>(ds.k, 0);
   for (int i = 0; i < ITERS; i++) {
     auto changes = iteration(r.centers, r.labels, ds, sums, count);
-    if (changes == 0)
-      break;
     change_centroids(ds, sums, count, r.centers);
     print_changes(changes, i);
+    if (changes == 0)
+      break;
   }
   return r;
 }
@@ -63,7 +63,7 @@ void change_centroids(const Dataset &ds, const std::vector<double> &sums,
   }
 }
 void print_changes(int changes, int iteration) {
-  printf("iteration:    %d,  changes:   %d\n", iteration, changes);
+  printf("iteration: %5d,  changes: %10d\n", iteration, changes);
   fflush(stdout);
 }
 
