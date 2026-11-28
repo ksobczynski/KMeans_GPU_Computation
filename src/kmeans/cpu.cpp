@@ -9,19 +9,19 @@ Result kmeansCpu(const Dataset &ds) {
   std::vector<double> sums = std::vector<double>(ds.k * ds.d, 0.0);
   std::vector<int> count = std::vector<int>(ds.k, 0);
   for (int i = 0; i < ITERS; i++) {
-    auto changes = Iteration(r.centers, r.labels, ds, sums, count);
+    auto changes = iteration(r.centers, r.labels, ds, sums, count);
     if (changes == 0)
       break;
   }
   return r;
 }
 
-int Iteration(std::vector<double> &centroids, std::vector<int> &labels,
+int iteration(std::vector<double> &centroids, std::vector<int> &labels,
               const Dataset &ds, std::vector<double> &sums,
-              std::vector<int> count) {
+              std::vector<int> &count) {
   int changes = 0;
-  sums.clear();
-  count.clear();
+  std::fill(sums.begin(), sums.end(), 0.0);
+  std::fill(count.begin(), count.end(), 0);
   for (int p = 0; p < ds.N; p++) {
     int best = 0;
     double bestDist = INFINITY;
@@ -32,7 +32,7 @@ int Iteration(std::vector<double> &centroids, std::vector<int> &labels,
         diff = ds.coord(p, j) - centroids[c * ds.d + j];
         dist += diff * diff;
       }
-      if (diff < bestDist) {
+      if (dist < bestDist) {
         best = c;
         bestDist = dist;
       }
@@ -47,5 +47,16 @@ int Iteration(std::vector<double> &centroids, std::vector<int> &labels,
     count[best]++;
   }
   return changes;
+}
+void change_centroids(const Dataset &ds, const std::vector<double> &sums,
+                      const std::vector<int> &count,
+                      std::vector<double> &centroids) {
+  for (int c = 0; c < ds.k; c++) {
+    if (count[c] == 0)
+      continue;
+    for (int j = 0; j < ds.d; j++) {
+      centroids[c * ds.d + j] = sums[c * ds.d + j] / count[c];
+    }
+  }
 }
 } // namespace Cpu

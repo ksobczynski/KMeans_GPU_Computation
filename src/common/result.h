@@ -1,5 +1,6 @@
 #include "dataset.h"
 #include <vector>
+#pragma once
 struct Result {
   std::vector<double> centers;
   std::vector<int> labels;
@@ -7,7 +8,6 @@ struct Result {
     centers = std::vector<double>(n_centers);
     labels = std::vector<int>(n_labels, -1);
   }
-  Result();
   void fill_centers(const Dataset &ds) {
     for (int c = 0; c < ds.k; c++) {
       for (int j = 0; j < ds.d; j++) {

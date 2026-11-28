@@ -13,19 +13,6 @@ static void printDataInfo(const Dataset &ds, DataFormat format) {
   fflush(stdout);
 }
 namespace Reader {
-std::vector<double> parseText(FILE *f, int &N, int &d, int &k) {
-  if (fscanf(f, "%d %d %d", &N, &d, &k) != 3) {
-    throw std::runtime_error("Wrong data format");
-  }
-  if (!isDataValid(N, d, k))
-    throw std::runtime_error("Data out of restricted range");
-  std::vector<double> data(static_cast<size_t>(N) * d);
-  for (int i = 0; i < N; ++i)
-    for (int j = 0; j < d; ++j)
-      if (fscanf(f, "%lf", &data.at(j * N + i)) != 1)
-        throw std::runtime_error("Wrong point data");
-  return data;
-}
 
 Dataset readText(FILE *f) {
   Dataset ds;
@@ -45,7 +32,7 @@ Dataset readText(FILE *f) {
       if (fscanf(f, "%lf", &ds.data[(size_t)j * ds.N + i]) != 1)
         throw std::runtime_error("Wrong point data");
     }
-    percent = 100 * (i + 1) / ds.N;
+    percent = 100.0 * (i + 1) / ds.N;
     while (percent >= next) {
       printf("  %d%%\n", next);
       fflush(stdout);
@@ -83,11 +70,11 @@ Dataset readBinary(FILE *f) {
 
     for (size_t p = 0; p < count; p++) {
       for (int j = 0; j < ds.d; j++) {
-        ds.data[j * ds.N + (start + p)] = buf[p * ds.d + j];
+        ds.data[(std::size_t)j * ds.N + (start + p)] = buf[p * ds.d + j];
       }
     }
 
-    int percent = 100 * (start + count) / ds.N;
+    int percent = 100.0 * (start + count) / ds.N;
 
     while (percent >= next) {
       printf("  %d%%\n", next);
