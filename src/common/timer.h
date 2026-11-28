@@ -11,6 +11,9 @@ public:
   Timer(const char *method) {
     method_ = method;
     start = std::chrono::steady_clock::now();
+    printf("%s\n", method_);
+
+    fflush(stdout);
   }
   void finish() {
     std::chrono::steady_clock::time_point end =

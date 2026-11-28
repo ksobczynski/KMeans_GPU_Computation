@@ -1,7 +1,17 @@
 #include "reader.h"
+#include <algorithm>
 #include <cstdio>
 #include <stdexcept>
 
+static void printDataInfo(const Dataset &ds, DataFormat format) {
+  printf("  data format:          %s\n"
+         "  data type:            double\n"
+         "  number of points:     %d\n"
+         "  number of dimensions: %d\n"
+         "  number of clusters:   %d\n",
+         format == DataFormat::Bin ? "binary" : "text", ds.N, ds.d, ds.k);
+  fflush(stdout);
+}
 namespace Reader {
 std::vector<double> parseText(FILE *f, int &N, int &d, int &k) {
   if (fscanf(f, "%d %d %d", &N, &d, &k) != 3) {
@@ -30,16 +40,18 @@ Dataset readText(FILE *f) {
   int next = 10;
   int percent;
 
-  for (int i = 0; i < ds.N; ++i)
+  for (int i = 0; i < ds.N; ++i) {
     for (int j = 0; j < ds.d; ++j) {
       if (fscanf(f, "%lf", &ds.data[(size_t)j * ds.N + i]) != 1)
         throw std::runtime_error("Wrong point data");
-      percent = 100 * (i * j + j) / ds.N;
-      if (percent >= next) {
-        printf("  %d%%\n", next);
-        next += 10;
-      }
     }
+    percent = 100 * (i + 1) / ds.N;
+    while (percent >= next) {
+      printf("  %d%%\n", next);
+      fflush(stdout);
+      next += 10;
+    }
+  }
 
   return ds;
 }
@@ -67,7 +79,7 @@ Dataset readBinary(FILE *f) {
     size_t count = std::min(CHUNK, ds.N - start);
 
     if (fread(buf.data(), sizeof(double), count * ds.d, f) != count * ds.d)
-      throw new std::runtime_error("Error while reading data from a file");
+      throw std::runtime_error("Error while reading data from a file");
 
     for (size_t p = 0; p < count; p++) {
       for (int j = 0; j < ds.d; j++) {
@@ -75,7 +87,7 @@ Dataset readBinary(FILE *f) {
       }
     }
 
-    int percent = 100 * start / ds.N;
+    int percent = 100 * (start + count) / ds.N;
 
     while (percent >= next) {
       printf("  %d%%\n", next);
@@ -97,6 +109,7 @@ Dataset readFile(const char *path, DataFormat format) {
     throw std::runtime_error("Could not find or read from input file");
   Dataset ds = format == DataFormat::Bin ? readBinary(f) : readText(f);
   fclose(f);
+  printDataInfo(ds, format);
   return ds;
 }
 

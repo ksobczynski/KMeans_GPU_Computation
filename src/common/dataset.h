@@ -8,4 +8,5 @@ public:
   int d;
   int k;
   std::vector<double> data;
+  double coord(int c, int j) const { return data[(std::size_t)j * N + c]; }
 };
