@@ -1,6 +1,6 @@
 #include <cstdio>
 #include <cstdlib>
-#include <iostream>
+#include <cstring>
 
 static void usage(const char *prog) {
   fprintf(stderr,
@@ -9,37 +9,37 @@ static void usage(const char *prog) {
           "  computation_method: gpu1 | gpu2 | cpu\n",
           prog);
 }
-enum DataFormat { txt, bin };
-enum Method { cpu, gpu1, gpu2 };
+enum class DataFormat { Txt, Bin };
+enum class Method { Cpu, Gpu1, Gpu2 };
 
-static bool check_args(int argc, const char **argv, DataFormat &format,
+static bool check_args(int argc, char **argv, DataFormat &format,
                        Method &method) {
   if (argc != 5) {
-    fprintf(stderr, "Not enough arguments!");
+    fprintf(stderr, "Expected 4 arguments, got: '%d'", argc - 1);
     return false;
   }
   if (strcmp(argv[1], "txt") == 0)
-    format = DataFormat::txt;
+    format = DataFormat::Txt;
   else if (strcmp(argv[1], "bin") == 0)
-    format = DataFormat::bin;
+    format = DataFormat::Bin;
   else {
-    fprintf(stderr, "Unknown data format: %s", argv[1]);
+    fprintf(stderr, "Unknown data format: '%s'", argv[1]);
     return false;
   }
 
   if (strcmp(argv[2], "cpu") == 0)
-    method = Method::cpu;
+    method = Method::Cpu;
   else if (strcmp(argv[2], "gpu1") == 0)
-    method = Method::gpu1;
+    method = Method::Gpu1;
   else if (strcmp(argv[2], "gpu2") == 0)
-    method = Method::gpu2;
+    method = Method::Gpu2;
   else {
-    fprintf(stderr, "Unknown computation method: %s", argv[2]);
+    fprintf(stderr, "Unknown computation method: '%s'", argv[2]);
     return false;
   }
   return true;
 }
-int main(int argc, const char **argv) {
+int main(int argc, char **argv) {
   DataFormat format;
   Method method;
   if (!check_args(argc, argv, format, method)) {

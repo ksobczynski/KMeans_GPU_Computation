@@ -4,15 +4,15 @@
 namespace Reader {
 std::vector<double> parseText(FILE *f, int &N, int &d, int &k) {
   if (fscanf(f, "%d %d %d", &N, &d, &k) != 3) {
-    throw std::runtime_error("Wrong data format");
+    throw std::runtime_error("Wrong data format\n");
   }
   if (!isDataValid(N, d, k))
-    throw std::runtime_error("Data out of restricted range");
+    throw std::runtime_error("Data out of restricted range\n");
   std::vector<double> data(static_cast<size_t>(N) * d);
   for (int i = 0; i < N; ++i)
     for (int j = 0; j < d; ++j)
       if (fscanf(f, "%lf", &data.at(j * N + i)) != 1)
-        throw std::runtime_error("Wrong point data");
+        throw std::runtime_error("Wrong point data\n");
   return data;
 }
 
