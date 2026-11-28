@@ -6,8 +6,9 @@ namespace Cpu {
 Result kmeansCpu(const Dataset &ds);
 int iteration(std::vector<double> &centroids, std::vector<int> &labels,
               const Dataset &ds, std::vector<double> &sums,
-              std::vector<int> count);
+              std::vector<int> &count);
 void change_centroids(const Dataset &ds, const std::vector<double> &sums,
                       const std::vector<int> &count,
                       std::vector<double> &centroids);
+void print_changes(int changes, int iteration);
 } // namespace Cpu

@@ -1,6 +1,7 @@
 #include "common/dataset.h"
 #include "common/timer.h"
 #include "io/reader.h"
+#include "kmeans/cpu.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -51,13 +52,18 @@ int main(int argc, char **argv) {
   }
   const char *input_file = argv[3];
   //   const char *output_file = argv[4];
-  Timer t("Reading Data");
+
   try {
-    Reader::readFile(input_file, format);
+    Timer t("Reading Data");
+    Dataset ds = Reader::readFile(input_file, format);
+    t.finish();
+
+    Timer t1("Kmeans CPU");
+    Result r = Cpu::kmeansCpu(ds);
+    t1.finish();
   } catch (const std::exception &e) {
     fprintf(stderr, "Error: %s\n", e.what());
     return EXIT_FAILURE;
   }
-  t.finish();
   return EXIT_SUCCESS;
 }

@@ -1,5 +1,6 @@
 #include "cpu.h"
 #include <cmath>
+#include <cstdio>
 #include <vector>
 namespace Cpu {
 constexpr int ITERS = 100;
@@ -12,6 +13,8 @@ Result kmeansCpu(const Dataset &ds) {
     auto changes = iteration(r.centers, r.labels, ds, sums, count);
     if (changes == 0)
       break;
+    change_centroids(ds, sums, count, r.centers);
+    print_changes(changes, i);
   }
   return r;
 }
@@ -59,4 +62,9 @@ void change_centroids(const Dataset &ds, const std::vector<double> &sums,
     }
   }
 }
+void print_changes(int changes, int iteration) {
+  printf("iteration:    %d,  changes:   %d\n", iteration, changes);
+  fflush(stdout);
+}
+
 } // namespace Cpu
