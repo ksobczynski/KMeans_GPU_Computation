@@ -1,4 +1,6 @@
+#include "common/dataset.h"
 #include "common/timer.h"
+#include "io/reader.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,8 +13,6 @@ static void usage(const char *prog) {
           "  computation_method: gpu1 | gpu2 | cpu\n",
           prog);
 }
-enum class DataFormat { Txt, Bin };
-enum class Method { Cpu, Gpu1, Gpu2 };
 
 static bool check_args(int argc, char **argv, DataFormat &format,
                        Method &method) {
@@ -48,9 +48,11 @@ int main(int argc, char **argv) {
     usage(argv[0]);
     return EXIT_FAILURE;
   }
+  const char *input_file = argv[3];
+  //   const char *output_file = argv[4];
   Timer t("Reading Data");
   try {
-
+    Reader::readFile(input_file, format);
   } catch (const std::exception &e) {
     fprintf(stderr, "Error: %s\n", e.what());
     return EXIT_FAILURE;

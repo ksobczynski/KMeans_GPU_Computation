@@ -1,9 +1,12 @@
 #pragma once
+#include "../common/dataset.h"
 #include <iostream>
 #include <vector>
 
 namespace Reader {
-std::vector<double> parseText(FILE *f, int &N, int &d, int &k);
-std::vector<double> parseBinary(FILE *f, int &N, int &d, int &k);
+Dataset readText(FILE *f);
+Dataset readBinary(FILE *f);
+Dataset readFile(const char *path, DataFormat format);
 bool isDataValid(int N, int d, int k);
+
 } // namespace Reader
