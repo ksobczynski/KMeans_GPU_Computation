@@ -1,6 +1,8 @@
+#include "common/timer.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 
 static void usage(const char *prog) {
   fprintf(stderr,
@@ -15,7 +17,7 @@ enum class Method { Cpu, Gpu1, Gpu2 };
 static bool check_args(int argc, char **argv, DataFormat &format,
                        Method &method) {
   if (argc != 5) {
-    fprintf(stderr, "Expected 4 arguments, got: '%d'", argc - 1);
+    fprintf(stderr, "Expected 4 arguments, got: '%d'\n", argc - 1);
     return false;
   }
   if (strcmp(argv[1], "txt") == 0)
@@ -23,7 +25,7 @@ static bool check_args(int argc, char **argv, DataFormat &format,
   else if (strcmp(argv[1], "bin") == 0)
     format = DataFormat::Bin;
   else {
-    fprintf(stderr, "Unknown data format: '%s'", argv[1]);
+    fprintf(stderr, "Unknown data format: '%s'\n", argv[1]);
     return false;
   }
 
@@ -34,7 +36,7 @@ static bool check_args(int argc, char **argv, DataFormat &format,
   else if (strcmp(argv[2], "gpu2") == 0)
     method = Method::Gpu2;
   else {
-    fprintf(stderr, "Unknown computation method: '%s'", argv[2]);
+    fprintf(stderr, "Unknown computation method: '%s'\n", argv[2]);
     return false;
   }
   return true;
@@ -46,4 +48,13 @@ int main(int argc, char **argv) {
     usage(argv[0]);
     return EXIT_FAILURE;
   }
+  Timer t("Reading Data");
+  try {
+
+  } catch (const std::exception &e) {
+    fprintf(stderr, "Error: %s\n", e.what());
+    return EXIT_FAILURE;
+  }
+  t.finish();
+  return EXIT_SUCCESS;
 }
