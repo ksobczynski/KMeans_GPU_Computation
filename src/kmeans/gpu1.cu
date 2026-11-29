@@ -88,7 +88,7 @@ Result kmeansGpu1(const Dataset &ds) {
   std::vector<double> sums = std::vector<double>(ds.k * ds.d);
   std::vector<int> count = std::vector<int>(ds.k);
   int changes = 0;
-  t = Timer("Gpu1 Kmeans");
+  t = Timer("Kmeans Algorithm");
 
   for (int i = 0; i < ITERS; i++) {
     CUDA_CHECK(cudaMemset(d_sums.data(), 0.0, ds.k * ds.d * sizeof(double)));

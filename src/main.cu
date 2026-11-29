@@ -1,13 +1,16 @@
 #include "common/dataset.h"
 #include "common/error.h"
+#include "common/result.h"
 #include "common/timer.h"
 #include "io/reader.h"
+#include "io/writer.h"
 #include "kmeans/cpu.h"
 #include "kmeans/gpu1.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <stdexcept>
 
 static void usage(const char *prog) {
   fprintf(stderr,
@@ -53,29 +56,38 @@ int main(int argc, char **argv) {
     return EXIT_FAILURE;
   }
   const char *input_file = argv[3];
-  //   const char *output_file = argv[4];
+  const char *output_file = argv[4];
 
   try {
     Timer t("Reading Data");
     Dataset ds = Reader::readFile(input_file, format);
     t.finish();
+    Result r(ds.k * ds.d, ds.N);
+
     switch (method) {
     case Method::Cpu: {
       Timer t("Kmeans CPU");
-      Result r = Cpu::kmeansCpu(ds);
+      r = Cpu::kmeansCpu(ds);
       t.finish();
       break;
     }
     case Method::Gpu1: {
-      CUDA_CHECK(cudaFree(0));
       Timer t("Kmeans GPU 1");
-      Result r = Gpu1::kmeansGpu1(ds);
+      r = Gpu1::kmeansGpu1(ds);
       t.finish();
+      break;
+    }
+    case Method::Gpu2: {
+      throw std::runtime_error("Not implemented yet");
       break;
     }
     default:
       break;
     }
+    t = Timer("Writing to output");
+    Writer::writeToFile(output_file, r, ds);
+    t.finish();
+
   } catch (const std::exception &e) {
     fprintf(stderr, "Error: %s\n", e.what());
     return EXIT_FAILURE;
