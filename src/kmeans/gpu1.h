@@ -1,4 +1,4 @@
-
+#pragma once
 #include "common/result.h"
 namespace Gpu1 {
 Result kmeansGpu1(const Dataset &ds);

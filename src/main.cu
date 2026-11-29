@@ -1,4 +1,5 @@
 #include "common/dataset.h"
+#include "common/error.h"
 #include "common/timer.h"
 #include "io/reader.h"
 #include "kmeans/cpu.h"
@@ -58,12 +59,23 @@ int main(int argc, char **argv) {
     Timer t("Reading Data");
     Dataset ds = Reader::readFile(input_file, format);
     t.finish();
-
-    Timer t1("Kmeans CPU");
-    Result r = Cpu::kmeansCpu(ds);
-    t1.finish();
-
-    auto r2 = Gpu1::kmeansGpu1(ds);
+    switch (method) {
+    case Method::Cpu: {
+      Timer t("Kmeans CPU");
+      Result r = Cpu::kmeansCpu(ds);
+      t.finish();
+      break;
+    }
+    case Method::Gpu1: {
+      CUDA_CHECK(cudaFree(0));
+      Timer t("Kmeans GPU 1");
+      Result r = Gpu1::kmeansGpu1(ds);
+      t.finish();
+      break;
+    }
+    default:
+      break;
+    }
   } catch (const std::exception &e) {
     fprintf(stderr, "Error: %s\n", e.what());
     return EXIT_FAILURE;

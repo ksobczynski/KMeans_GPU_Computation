@@ -11,7 +11,7 @@ public:
   Timer(const char *method) {
     method_ = method;
     start = std::chrono::steady_clock::now();
-    printf("%s\n", method_);
+    printf("\n%s\n", method_);
 
     fflush(stdout);
   }
@@ -19,7 +19,7 @@ public:
     std::chrono::steady_clock::time_point end =
         std::chrono::steady_clock::now();
     double ms = std::chrono::duration<double, std::milli>(end - start).count();
-    printf("%s ran for: %.1f ms\n", method_, ms);
+    printf("%s ran for: %.1f ms\n\n", method_, ms);
     fflush(stdout);
   }
 };

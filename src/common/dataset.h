@@ -1,7 +1,11 @@
+#include <cstdlib>
 #include <vector>
 #pragma once
 enum class DataFormat { Txt, Bin };
 enum class Method { Cpu, Gpu1, Gpu2 };
+constexpr int max_d = 20;
+constexpr int max_k = 20;
+constexpr int max_N = 50000000;
 class Dataset {
 public:
   int N;

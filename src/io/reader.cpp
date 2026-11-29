@@ -86,7 +86,7 @@ Dataset readBinary(FILE *f) {
 }
 
 bool isDataValid(int N, int d, int k) {
-  return N > 0 && N <= 50000000 && d >= 1 && d <= 20 && k >= 2 && k <= 20 &&
+  return N > 0 && N <= max_N && d >= 1 && d <= max_d && k >= 2 && k <= max_k &&
          k <= N;
 }
 
