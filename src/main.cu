@@ -2,6 +2,7 @@
 #include "common/timer.h"
 #include "io/reader.h"
 #include "kmeans/cpu.h"
+#include "kmeans/gpu1.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -61,6 +62,8 @@ int main(int argc, char **argv) {
     Timer t1("Kmeans CPU");
     Result r = Cpu::kmeansCpu(ds);
     t1.finish();
+
+    auto r2 = Gpu1::kmeansGpu1(ds);
   } catch (const std::exception &e) {
     fprintf(stderr, "Error: %s\n", e.what());
     return EXIT_FAILURE;
