@@ -1,6 +1,7 @@
 #pragma once
 #include <chrono>
 #include <cstdio>
+
 class Timer {
 private:
   std::chrono::steady_clock::time_point start;

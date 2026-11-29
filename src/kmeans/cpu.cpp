@@ -3,7 +3,6 @@
 #include <cstdio>
 #include <vector>
 namespace Cpu {
-constexpr int ITERS = 100;
 Result kmeansCpu(const Dataset &ds) {
   Result r = Result(ds.k * ds.d, ds.N);
   r.fill_centers(ds);
