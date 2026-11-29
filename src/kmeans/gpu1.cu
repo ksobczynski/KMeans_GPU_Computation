@@ -6,7 +6,6 @@
 #include "gpu1.h"
 #include "kmeans/cpu.h"
 #include <algorithm>
-#include <cstdint>
 #include <stdexcept>
 
 namespace Gpu1 {
@@ -42,16 +41,46 @@ __device__ bool single_point(int idx, double *data, int &label, int N, int d,
 }
 __global__ void gpu1_kernel(double *data, int *labels, int N, int d, int k,
                             double *sums, int *count, int *changes) {
+  __shared__ double s_sums[max_k * max_d];
+  __shared__ int s_count[max_k];
+  __shared__ int s_changes;
+  if (threadIdx.x == 0)
+    s_changes = 0;
+  for (int i = threadIdx.x; i < k * d; i += blockDim.x) {
+    s_sums[i] = 0.0;
+  }
+  for (int i = threadIdx.x; i < k; i += blockDim.x) {
+    s_count[i] = 0;
+  }
+  __syncthreads();
   int stride = gridDim.x * blockDim.x;
   int startIdx = blockDim.x * blockIdx.x + threadIdx.x;
   for (int i = startIdx; i < N; i += stride) {
-    if (single_point(i, data, labels[i], N, d, k, sums, count))
-      atomicAdd(changes, 1);
+    if (single_point(i, data, labels[i], N, d, k, s_sums, s_count))
+      atomicAdd(&s_changes, 1);
+  }
+  __syncthreads();
+  if (threadIdx.x == 0)
+    atomicAdd(changes, s_changes);
+  for (int i = threadIdx.x; i < k * d; i += blockDim.x) {
+    atomicAdd(&sums[i], s_sums[i]);
+  }
+  for (int i = threadIdx.x; i < k; i += blockDim.x) {
+    atomicAdd(&count[i], s_count[i]);
+  }
+}
+
+__global__ void change_centroids_kernel(double *new_centroids, double *sums,
+                                        int *count, int k, int d) {
+  for (int i = threadIdx.x; i < k * d; i += blockDim.x) {
+    int c = i / d;
+    if (count[c] == 0)
+      new_centroids[i] = centroids[i];
+    else
+      new_centroids[i] = sums[i] / count[c];
   }
 }
 Result kmeansGpu1(const Dataset &ds) {
-
-  CUDA_CHECK(cudaFree(0));
 
   GpuBuffer<double> d_buf(ds.N * ds.d);
   GpuBuffer<int> d_labels(ds.N);
@@ -84,14 +113,13 @@ Result kmeansGpu1(const Dataset &ds) {
   GpuBuffer<double> d_sums(ds.k * ds.d);
   GpuBuffer<int> d_count(ds.k);
   GpuBuffer<int> d_changes(1);
+  GpuBuffer<double> d_new_centroids(ds.k * ds.d);
 
-  std::vector<double> sums = std::vector<double>(ds.k * ds.d);
-  std::vector<int> count = std::vector<int>(ds.k);
   int changes = 0;
   t = Timer("Kmeans Algorithm");
 
   for (int i = 0; i < ITERS; i++) {
-    CUDA_CHECK(cudaMemset(d_sums.data(), 0.0, ds.k * ds.d * sizeof(double)));
+    CUDA_CHECK(cudaMemset(d_sums.data(), 0, ds.k * ds.d * sizeof(double)));
     CUDA_CHECK(cudaMemset(d_count.data(), 0, ds.k * sizeof(int)));
     CUDA_CHECK(cudaMemset(d_changes.data(), 0, 1 * sizeof(int)));
 
@@ -100,16 +128,14 @@ Result kmeansGpu1(const Dataset &ds) {
         d_count.data(), d_changes.data());
     CUDA_CHECK(cudaGetLastError());
 
-    CUDA_CHECK(cudaMemcpy(sums.data(), d_sums.data(),
-                          ds.k * ds.d * sizeof(double),
-                          cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(count.data(), d_count.data(), ds.k * sizeof(int),
-                          cudaMemcpyDeviceToHost));
+    change_centroids_kernel<<<1, threads_per_block>>>(
+        d_new_centroids.data(), d_sums.data(), d_count.data(), ds.k, ds.d);
+    CUDA_CHECK(cudaGetLastError());
+    CUDA_CHECK(cudaMemcpyToSymbol(centroids, d_new_centroids.data(),
+                                  ds.k * ds.d * sizeof(double), 0,
+                                  cudaMemcpyDeviceToDevice));
     CUDA_CHECK(cudaMemcpy(&changes, d_changes.data(), 1 * sizeof(int),
                           cudaMemcpyDeviceToHost));
-    Cpu::change_centroids(ds, sums, count, r.centers);
-    CUDA_CHECK(cudaMemcpyToSymbol(centroids, r.centers.data(),
-                                  ds.k * ds.d * sizeof(double)));
     Cpu::print_changes(changes, i);
     if (changes == 0)
       break;

@@ -1,5 +1,6 @@
 #include "common/dataset.h"
 #include "common/error.h"
+
 #include "common/result.h"
 #include "common/timer.h"
 #include "io/reader.h"
@@ -66,13 +67,17 @@ int main(int argc, char **argv) {
 
     switch (method) {
     case Method::Cpu: {
+
       Timer t("Kmeans CPU");
       r = Cpu::kmeansCpu(ds);
       t.finish();
       break;
     }
     case Method::Gpu1: {
-      Timer t("Kmeans GPU 1");
+      Timer t("GPU INIT");
+      CUDA_CHECK(cudaFree(0));
+      t.finish();
+      t = Timer("Kmeans GPU 1");
       r = Gpu1::kmeansGpu1(ds);
       t.finish();
       break;
