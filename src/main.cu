@@ -7,6 +7,7 @@
 #include "io/writer.h"
 #include "kmeans/cpu.h"
 #include "kmeans/gpu1.h"
+#include "kmeans/gpu2.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -83,7 +84,12 @@ int main(int argc, char **argv) {
       break;
     }
     case Method::Gpu2: {
-      throw std::runtime_error("Not implemented yet");
+      Timer t("GPU INIT");
+      CUDA_CHECK(cudaFree(0));
+      t.finish();
+      t = Timer("Kmeans GPU 2");
+      r = Gpu2::kmeansGpu2(ds);
+      t.finish();
       break;
     }
     default:
