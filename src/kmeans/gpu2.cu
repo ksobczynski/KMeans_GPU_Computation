@@ -1,6 +1,7 @@
 #include "common/dataset.h"
 #include "common/error.h"
 #include "common/result.h"
+#include "common/selector.h"
 #include "common/timer.h"
 #include "kmeans/cpu.h"
 #include "kmeans/gpu2.h"
@@ -15,18 +16,22 @@
 
 namespace Gpu2 {
 __constant__ double centroids[max_d * max_k];
-struct AssignLabel {
+
+template <int D> struct AssignLabel {
   const double *data;
-  int N, k, d;
+  int N, k;
 
   __device__ int operator()(int i) const {
+    double x[D];
+    for (int j = 0; j < D; j++)
+      x[j] = data[j * N + i];
     int best = 0;
     double bestDist = INFINITY;
     for (int c = 0; c < k; c++) {
       double dist = 0.0;
       double diff;
-      for (int j = 0; j < d; j++) {
-        diff = data[j * N + i] - centroids[c * d + j];
+      for (int j = 0; j < D; j++) {
+        diff = x[j] - centroids[c * D + j];
         dist += diff * diff;
       }
       if (dist < bestDist) {
@@ -51,13 +56,14 @@ struct UpdateCentroids {
     centroids[c * d + j] = sums[j * k + g] / counts[g];
   }
 };
+
+template <int D>
 void iteration(const thrust::device_vector<double> &d_data,
-               thrust::device_vector<int> &new_labels, int N, int d, int k) {
+               thrust::device_vector<int> &new_labels, int N, int k) {
   thrust::counting_iterator<int> first(0);
   auto last = first + N;
-  AssignLabel al{};
+  AssignLabel<D> al{};
   al.N = N;
-  al.d = d;
   al.k = k;
   al.data = thrust::raw_pointer_cast(d_data.data());
 
@@ -103,46 +109,57 @@ void new_centroids(const thrust::device_vector<double> &d_data,
       centroids, thrust::raw_pointer_cast(d_centroids.data()),
       k * d * sizeof(double), 0, cudaMemcpyDeviceToDevice));
 }
-Result kmeansGpu2(const Dataset &ds) {
-  Timer t("Copying Data in GPU2");
+
+template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
+  Timer t("Host to device copying");
   thrust::device_vector<double> d_data(ds.data.begin(), ds.data.end());
   thrust::device_vector<int> d_labels(ds.N, 0);
   thrust::device_vector<int> new_labels(ds.N, 0);
   thrust::device_vector<int> keys(ds.N, 0);
 
-  std::vector<double> h_centroids(ds.k * ds.d);
+  std::vector<double> h_centroids(ds.k * D);
   for (int c = 0; c < ds.k; c++)
-    for (int j = 0; j < ds.d; j++)
-      h_centroids[c * ds.d + j] = ds.data[j * ds.N + c];
+    for (int j = 0; j < D; j++)
+      h_centroids[c * D + j] = ds.data[j * ds.N + c];
 
   thrust::device_vector<double> d_centroids(h_centroids.begin(),
                                             h_centroids.end());
 
   CUDA_CHECK(cudaMemcpyToSymbol(centroids, h_centroids.data(),
-                                ds.k * ds.d * sizeof(double)));
+                                ds.k * D * sizeof(double)));
   t.finish();
-  t = Timer("GPU2 method - thrust");
-  for (int i = 0; i < 100; i++) {
-    iteration(d_data, new_labels, ds.N, ds.d, ds.k);
+  t = Timer("Kmeans Algorithm");
+  for (int i = 0; i < ITERS; i++) {
+    iteration<D>(d_data, new_labels, ds.N, ds.k);
     int changes = data_changes(d_labels, new_labels);
     d_labels.swap(new_labels);
     thrust::copy(d_labels.begin(), d_labels.end(), keys.begin());
     // thrust::copy(new_labels.begin(), new_labels.end(), keys.begin());
-    new_centroids(d_data, d_centroids, keys, ds.N, ds.d, ds.k);
+    new_centroids(d_data, d_centroids, keys, ds.N, D, ds.k);
     Cpu::print_changes(changes, i);
     if (changes == 0)
       break;
   }
   t.finish();
-  t = Timer("Copying data back to host");
-  Result r(ds.d * ds.k, ds.N);
+  t = Timer("Copying D -> H");
+  Result r(D * ds.k, ds.N);
   CUDA_CHECK(cudaMemcpyFromSymbol(r.centers.data(), centroids,
-                                  ds.d * ds.k * sizeof(double), 0,
+                                  D * ds.k * sizeof(double), 0,
                                   cudaMemcpyDeviceToHost));
   CUDA_CHECK(cudaMemcpy(r.labels.data(),
                         thrust::raw_pointer_cast(d_labels.data()),
                         ds.N * sizeof(int), cudaMemcpyDeviceToHost));
   t.finish();
+  return r;
+}
+
+Result kmeansGpu2(const Dataset &ds) {
+
+  Result r(ds.k * ds.d, ds.N);
+  select_d<max_d>(ds.d, [&](auto dim) {
+    constexpr int D = decltype(dim)::value;
+    r = kmeansGpuGeneric<D>(ds);
+  });
   return r;
 }
 } // namespace Gpu2

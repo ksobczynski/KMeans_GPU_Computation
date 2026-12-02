@@ -4,3 +4,5 @@ data/
 KMeans
 .clangd
 src/output/*
+tests/
+prof*

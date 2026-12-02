@@ -2,6 +2,7 @@
 #include "common/error.h"
 #include "common/gpu_buffer.h"
 #include "common/result.h"
+#include "common/selector.h"
 #include "common/timer.h"
 #include "gpu1.h"
 #include "kmeans/cpu.h"
@@ -12,15 +13,19 @@ namespace Gpu1 {
 __constant__ double centroids[max_d * max_k];
 constexpr int threads_per_block = 256;
 
-__device__ bool single_point(int idx, double *data, int &label, int N, int d,
-                             int k, double *sums, int *count) {
+template <int D>
+__device__ bool single_point(int idx, double *data, int &label, int N, int k,
+                             double *sums, int *count) {
   int best = 0;
   double bestDist = INFINITY;
+  double x[D];
+  for (int j = 0; j < D; j++)
+    x[j] = data[j * N + idx];
   for (int c = 0; c < k; c++) {
     double dist = 0.0;
     double diff;
-    for (int j = 0; j < d; j++) {
-      diff = data[j * N + idx] - centroids[c * d + j];
+    for (int j = 0; j < D; j++) {
+      diff = x[j] - centroids[c * D + j];
       dist += diff * diff;
     }
     if (dist < bestDist) {
@@ -28,8 +33,8 @@ __device__ bool single_point(int idx, double *data, int &label, int N, int d,
       bestDist = dist;
     }
   }
-  for (int j = 0; j < d; j++) {
-    atomicAdd(&sums[best * d + j], data[j * N + idx]);
+  for (int j = 0; j < D; j++) {
+    atomicAdd(&sums[best * D + j], x[j]);
   }
   atomicAdd(&count[best], 1);
   if (label != best) {
@@ -39,14 +44,15 @@ __device__ bool single_point(int idx, double *data, int &label, int N, int d,
 
   return false;
 }
-__global__ void gpu1_kernel(double *data, int *labels, int N, int d, int k,
+template <int D>
+__global__ void gpu1_kernel(double *data, int *labels, int N, int k,
                             double *sums, int *count, int *changes) {
-  __shared__ double s_sums[max_k * max_d];
+  __shared__ double s_sums[max_k * D];
   __shared__ int s_count[max_k];
   __shared__ int s_changes;
   if (threadIdx.x == 0)
     s_changes = 0;
-  for (int i = threadIdx.x; i < k * d; i += blockDim.x) {
+  for (int i = threadIdx.x; i < k * D; i += blockDim.x) {
     s_sums[i] = 0.0;
   }
   for (int i = threadIdx.x; i < k; i += blockDim.x) {
@@ -56,13 +62,13 @@ __global__ void gpu1_kernel(double *data, int *labels, int N, int d, int k,
   int stride = gridDim.x * blockDim.x;
   int startIdx = blockDim.x * blockIdx.x + threadIdx.x;
   for (int i = startIdx; i < N; i += stride) {
-    if (single_point(i, data, labels[i], N, d, k, s_sums, s_count))
+    if (single_point<D>(i, data, labels[i], N, k, s_sums, s_count))
       atomicAdd(&s_changes, 1);
   }
   __syncthreads();
   if (threadIdx.x == 0)
     atomicAdd(changes, s_changes);
-  for (int i = threadIdx.x; i < k * d; i += blockDim.x) {
+  for (int i = threadIdx.x; i < k * D; i += blockDim.x) {
     atomicAdd(&sums[i], s_sums[i]);
   }
   for (int i = threadIdx.x; i < k; i += blockDim.x) {
@@ -80,12 +86,11 @@ __global__ void change_centroids_kernel(double *new_centroids, double *sums,
       new_centroids[i] = sums[i] / count[c];
   }
 }
-Result kmeansGpu1(const Dataset &ds) {
-
+template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
   GpuBuffer<double> d_buf(ds.N * ds.d);
   GpuBuffer<int> d_labels(ds.N);
-
   Result r = Result(ds.k * ds.d, ds.N);
+
   Timer t("Host to device copying");
   CUDA_CHECK(cudaMemcpy(d_buf.data(), ds.data.data(),
                         d_buf.count() * sizeof(double),
@@ -102,7 +107,7 @@ Result kmeansGpu1(const Dataset &ds) {
   CUDA_CHECK(
       cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, 0));
   CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(
-      &blocks_per_sm, gpu1_kernel, threads_per_block, 0));
+      &blocks_per_sm, gpu1_kernel<D>, threads_per_block, 0));
 
   if (blocks_per_sm == 0)
     throw std::runtime_error("No space for blocks in gpu");
@@ -123,8 +128,8 @@ Result kmeansGpu1(const Dataset &ds) {
     CUDA_CHECK(cudaMemset(d_count.data(), 0, ds.k * sizeof(int)));
     CUDA_CHECK(cudaMemset(d_changes.data(), 0, 1 * sizeof(int)));
 
-    gpu1_kernel<<<blocks, threads_per_block>>>(
-        d_buf.data(), d_labels.data(), ds.N, ds.d, ds.k, d_sums.data(),
+    gpu1_kernel<D><<<blocks, threads_per_block>>>(
+        d_buf.data(), d_labels.data(), ds.N, ds.k, d_sums.data(),
         d_count.data(), d_changes.data());
     CUDA_CHECK(cudaGetLastError());
 
@@ -147,6 +152,16 @@ Result kmeansGpu1(const Dataset &ds) {
   CUDA_CHECK(cudaMemcpy(r.labels.data(), d_labels.data(), ds.N * sizeof(int),
                         cudaMemcpyDeviceToHost));
   t.finish();
+  return r;
+}
+
+Result kmeansGpu1(const Dataset &ds) {
+
+  Result r(ds.k * ds.d, ds.N);
+  select_d<max_d>(ds.d, [&](auto dim) {
+    constexpr int D = decltype(dim)::value;
+    r = kmeansGpuGeneric<D>(ds);
+  });
   return r;
 }
 

@@ -49,6 +49,7 @@ static bool check_args(int argc, char **argv, DataFormat &format,
   }
   return true;
 }
+
 int main(int argc, char **argv) {
 
   DataFormat format;

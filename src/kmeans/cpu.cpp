@@ -1,15 +1,26 @@
 #include "cpu.h"
+#include "common/result.h"
+#include "common/selector.h"
 #include <cmath>
 #include <cstdio>
 #include <vector>
 namespace Cpu {
 Result kmeansCpu(const Dataset &ds) {
-  Result r = Result(ds.k * ds.d, ds.N);
+  Result r(ds.k * ds.d, ds.N);
+  select_d<max_d>(ds.d, [&](auto dim) {
+    constexpr int D = decltype(dim)::value;
+    r = kmeansCpuGeneric<D>(ds);
+  });
+  return r;
+}
+
+template <int D> Result kmeansCpuGeneric(const Dataset &ds) {
+  Result r = Result(ds.k * D, ds.N);
   r.fill_centers(ds);
-  std::vector<double> sums = std::vector<double>(ds.k * ds.d, 0.0);
+  std::vector<double> sums = std::vector<double>(ds.k * D, 0.0);
   std::vector<int> count = std::vector<int>(ds.k, 0);
   for (int i = 0; i < ITERS; i++) {
-    auto changes = iteration(r.centers, r.labels, ds, sums, count);
+    auto changes = iteration<D>(r.centers, r.labels, ds, sums, count);
     change_centroids(ds, sums, count, r.centers);
     print_changes(changes, i);
     if (changes == 0)
@@ -17,7 +28,7 @@ Result kmeansCpu(const Dataset &ds) {
   }
   return r;
 }
-
+template <int D>
 int iteration(std::vector<double> &centroids, std::vector<int> &labels,
               const Dataset &ds, std::vector<double> &sums,
               std::vector<int> &count) {
@@ -25,13 +36,16 @@ int iteration(std::vector<double> &centroids, std::vector<int> &labels,
   std::fill(sums.begin(), sums.end(), 0.0);
   std::fill(count.begin(), count.end(), 0);
   for (int p = 0; p < ds.N; p++) {
+    double x[D];
+    for (int j = 0; j < D; j++)
+      x[j] = ds.coord(p, j);
     int best = 0;
     double bestDist = INFINITY;
     for (int c = 0; c < ds.k; c++) {
       double dist = 0.0;
       double diff;
-      for (int j = 0; j < ds.d; j++) {
-        diff = ds.coord(p, j) - centroids[c * ds.d + j];
+      for (int j = 0; j < D; j++) {
+        diff = x[j] - centroids[c * D + j];
         dist += diff * diff;
       }
       if (dist < bestDist) {
@@ -43,8 +57,8 @@ int iteration(std::vector<double> &centroids, std::vector<int> &labels,
       changes++;
       labels[p] = best;
     }
-    for (int j = 0; j < ds.d; j++) {
-      sums[best * ds.d + j] += ds.coord(p, j);
+    for (int j = 0; j < D; j++) {
+      sums[best * D + j] += x[j];
     }
     count[best]++;
   }
