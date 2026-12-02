@@ -24,7 +24,7 @@ static void usage(const char *prog) {
 
 static bool check_args(int argc, char **argv, DataFormat &format,
                        Method &method) {
-  if (argc != 5) {
+  if (argc != 5 || argc != 6) {
     fprintf(stderr, "Expected 4 arguments, got: '%d'\n", argc - 1);
     return false;
   }

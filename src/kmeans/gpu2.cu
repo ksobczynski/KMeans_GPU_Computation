@@ -78,13 +78,14 @@ int data_changes(const thrust::device_vector<int> &d_labels,
 }
 void new_centroids(const thrust::device_vector<double> &d_data,
                    thrust::device_vector<double> &d_centroids,
-                   thrust::device_vector<int> &keys, int N, int d, int k) {
-  thrust::device_vector<int> index(N);
+                   thrust::device_vector<int> &keys,
+                   thrust::device_vector<int> &index,
+                   thrust::device_vector<int> &keys_out,
+                   thrust::device_vector<double> &sums_out,
+                   thrust::device_vector<int> &counts, int N, int d, int k) {
   thrust::sequence(index.begin(), index.end());
   thrust::sort_by_key(keys.begin(), keys.end(), index.begin());
-  thrust::device_vector<int> keys_out(k);
-  thrust::device_vector<double> sums_out(d * k);
-  thrust::device_vector<int> counts(k);
+
   //   thrust::device_vector<double> d_centroids(k * d);
 
   for (int j = 0; j < d; j++) {
@@ -127,6 +128,11 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
 
   CUDA_CHECK(cudaMemcpyToSymbol(centroids, h_centroids.data(),
                                 ds.k * D * sizeof(double)));
+
+  thrust::device_vector<int> index(ds.N);
+  thrust::device_vector<int> keys_out(ds.k);
+  thrust::device_vector<double> sums_out(D * ds.k);
+  thrust::device_vector<int> counts(ds.k);
   t.finish();
   t = Timer("Kmeans Algorithm");
   for (int i = 0; i < ITERS; i++) {
@@ -135,7 +141,8 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
     d_labels.swap(new_labels);
     thrust::copy(d_labels.begin(), d_labels.end(), keys.begin());
     // thrust::copy(new_labels.begin(), new_labels.end(), keys.begin());
-    new_centroids(d_data, d_centroids, keys, ds.N, D, ds.k);
+    new_centroids(d_data, d_centroids, keys, index, keys_out, sums_out, counts,
+                  ds.N, D, ds.k);
     Cpu::print_changes(changes, i);
     if (changes == 0)
       break;
