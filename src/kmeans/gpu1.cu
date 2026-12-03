@@ -159,11 +159,11 @@ Result kmeansGpuGeneric(const Dataset &ds,
 
 Result kmeansGpu1(const Dataset &ds, const std::vector<double> &init_centers) {
 
-  Result r(ds.k * ds.d, ds.N);
+  Result r(0, 0);
   r.centers = init_centers;
   select_d<max_d>(ds.d, [&](auto dim) {
     constexpr int D = decltype(dim)::value;
-    r = kmeansGpuGeneric<D>(ds);
+    r = kmeansGpuGeneric<D>(ds, init_centers);
   });
   return r;
 }

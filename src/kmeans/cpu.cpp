@@ -5,32 +5,6 @@
 #include <cstdio>
 #include <vector>
 namespace Cpu {
-Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers) {
-  Result r(ds.k * ds.d, ds.N);
-  r.centers = init_centers;
-  select_d<max_d>(ds.d, [&](auto dim) {
-    constexpr int D = decltype(dim)::value;
-    r = kmeansCpuGeneric<D>(ds);
-  });
-  return r;
-}
-
-template <int D>
-Result kmeansCpuGeneric(const Dataset &ds,
-                        const std::vector<double> &init_centers) {
-  Result r = Result(ds.k * D, ds.N);
-  r.centers = init_centers;
-  std::vector<double> sums = std::vector<double>(ds.k * D, 0.0);
-  std::vector<int> count = std::vector<int>(ds.k, 0);
-  for (int i = 0; i < ITERS; i++) {
-    auto changes = iteration<D>(r.centers, r.labels, ds, sums, count);
-    change_centroids(ds, sums, count, r.centers);
-    print_changes(changes, i);
-    if (changes == 0)
-      break;
-  }
-  return r;
-}
 template <int D>
 int iteration(std::vector<double> &centroids, std::vector<int> &labels,
               const Dataset &ds, std::vector<double> &sums,
@@ -67,6 +41,32 @@ int iteration(std::vector<double> &centroids, std::vector<int> &labels,
   }
   return changes;
 }
+template <int D>
+Result kmeansCpuGeneric(const Dataset &ds,
+                        const std::vector<double> &init_centers) {
+  Result r = Result(ds.k * D, ds.N);
+  r.centers = init_centers;
+  std::vector<double> sums = std::vector<double>(ds.k * D, 0.0);
+  std::vector<int> count = std::vector<int>(ds.k, 0);
+  for (int i = 0; i < ITERS; i++) {
+    auto changes = iteration<D>(r.centers, r.labels, ds, sums, count);
+    change_centroids(ds, sums, count, r.centers);
+    print_changes(changes, i);
+    if (changes == 0)
+      break;
+  }
+  return r;
+}
+Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers) {
+  Result r(0, 0);
+  r.centers = init_centers;
+  select_d<max_d>(ds.d, [&](auto dim) {
+    constexpr int D = decltype(dim)::value;
+    r = kmeansCpuGeneric<D>(ds, init_centers);
+  });
+  return r;
+}
+
 void change_centroids(const Dataset &ds, const std::vector<double> &sums,
                       const std::vector<int> &count,
                       std::vector<double> &centroids) {
