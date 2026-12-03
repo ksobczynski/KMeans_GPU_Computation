@@ -59,7 +59,7 @@ Result kmeansCpuGeneric(const Dataset &ds,
 }
 Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers) {
   Result r(0, 0);
-  r.centers = init_centers;
+  // r.centers = init_centers;
   select_d<max_d>(ds.d, [&](auto dim) {
     constexpr int D = decltype(dim)::value;
     r = kmeansCpuGeneric<D>(ds, init_centers);

@@ -2,6 +2,7 @@
 *.o
 data/
 KMeans
+KMeanspp
 .clangd
 src/output/*
 tests/
