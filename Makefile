@@ -9,6 +9,6 @@ all: KMeans KMeanspp
 KMeans: $(SRCS) $(HDRS)
 	nvcc $(NVCCFLAGS) -o $@ $(SRCS)
 KMeanspp: $(SRCS) $(HDRS)
-  nvcc $(NVCCFLAGS) -DKMEANSPP -o $@ $(SRCS)
+	nvcc $(NVCCFLAGS) -DKMEANSPP -o $@ $(SRCS)
 clean:
 	rm -f KMeans KMeanspp

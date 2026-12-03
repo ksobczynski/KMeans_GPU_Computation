@@ -15,8 +15,11 @@ Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers) {
   return r;
 }
 
-template <int D> Result kmeansCpuGeneric(const Dataset &ds) {
+template <int D>
+Result kmeansCpuGeneric(const Dataset &ds,
+                        const std::vector<double> &init_centers) {
   Result r = Result(ds.k * D, ds.N);
+  r.centers = init_centers;
   std::vector<double> sums = std::vector<double>(ds.k * D, 0.0);
   std::vector<int> count = std::vector<int>(ds.k, 0);
   for (int i = 0; i < ITERS; i++) {

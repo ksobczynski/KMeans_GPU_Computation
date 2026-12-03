@@ -86,7 +86,9 @@ __global__ void change_centroids_kernel(double *new_centroids, double *sums,
       new_centroids[i] = sums[i] / count[c];
   }
 }
-template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
+template <int D>
+Result kmeansGpuGeneric(const Dataset &ds,
+                        const std::vector<double> &init_centers) {
   GpuBuffer<double> d_buf(ds.N * ds.d);
   GpuBuffer<int> d_labels(ds.N);
   Result r = Result(ds.k * ds.d, ds.N);
@@ -96,7 +98,7 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
                         d_buf.count() * sizeof(double),
                         cudaMemcpyHostToDevice));
   // r.fill_centers(ds);
-  CUDA_CHECK(cudaMemcpyToSymbol(centroids, r.centers.data(),
+  CUDA_CHECK(cudaMemcpyToSymbol(centroids, init_centers.data(),
                                 (size_t)ds.d * ds.k * sizeof(double)));
   CUDA_CHECK(cudaMemset(d_labels.data(), 0, d_labels.count() * sizeof(int)));
   t.finish();

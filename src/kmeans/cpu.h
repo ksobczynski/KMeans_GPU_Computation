@@ -4,7 +4,9 @@
 
 namespace Cpu {
 Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers);
-template <int D> Result kmeansCpuGeneric(const Dataset &);
+template <int D>
+Result kmeansCpuGeneric(const Dataset &,
+                        const std::vector<double> &init_centers);
 template <int D>
 int iteration(std::vector<double> &centroids, std::vector<int> &labels,
               const Dataset &ds, std::vector<double> &sums,
