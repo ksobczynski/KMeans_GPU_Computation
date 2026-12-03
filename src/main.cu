@@ -1,6 +1,5 @@
 #include "common/dataset.h"
 #include "common/error.h"
-
 #include "common/result.h"
 #include "common/timer.h"
 #include "io/reader.h"
@@ -8,6 +7,7 @@
 #include "kmeans/cpu.h"
 #include "kmeans/gpu1.h"
 #include "kmeans/gpu2.h"
+#include "kmeans/init.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -65,13 +65,24 @@ int main(int argc, char **argv) {
     Timer t("Reading Data");
     Dataset ds = Reader::readFile(input_file, format);
     t.finish();
-    Result r(ds.k * ds.d, ds.N);
+    Result r(0, 0);
 
+    t = Timer("Initialization");
+    std::vector<double> init_centers;
+#ifdef KMEANSPP
+    constexpr unsigned SEED = 42;
+    printf("Initialization: k-means++ (seed = %u)\n", SEED);
+    init_centers = Init::initKmeansPP(ds, SEED);
+#else
+    printf("Initialization: first k points\n");
+    init_centers = Init::initFirstK(ds);
+#endif
+    t.finish();
     switch (method) {
     case Method::Cpu: {
 
       Timer t("Kmeans CPU");
-      r = Cpu::kmeansCpu(ds);
+      r = Cpu::kmeansCpu(ds, init_centers);
       t.finish();
       break;
     }
@@ -80,7 +91,7 @@ int main(int argc, char **argv) {
       CUDA_CHECK(cudaFree(0));
       t.finish();
       t = Timer("Kmeans GPU 1");
-      r = Gpu1::kmeansGpu1(ds);
+      r = Gpu1::kmeansGpu1(ds, init_centers);
       t.finish();
       break;
     }
@@ -89,13 +100,19 @@ int main(int argc, char **argv) {
       CUDA_CHECK(cudaFree(0));
       t.finish();
       t = Timer("Kmeans GPU 2");
-      r = Gpu2::kmeansGpu2(ds);
+      r = Gpu2::kmeansGpu2(ds, init_centers);
       t.finish();
       break;
     }
     default:
       break;
     }
+    t = Timer("Calculating inertia");
+    std::vector<double> per_cluster;
+    double inertia = calculate_inertia(ds, r, per_cluster);
+    t.finish();
+    print_inertias(inertia, per_cluster);
+
     t = Timer("Writing to output");
     Writer::writeToFile(output_file, r, ds);
     t.finish();

@@ -5,8 +5,9 @@
 #include <cstdio>
 #include <vector>
 namespace Cpu {
-Result kmeansCpu(const Dataset &ds) {
+Result kmeansCpu(const Dataset &ds, const std::vector<double> &init_centers) {
   Result r(ds.k * ds.d, ds.N);
+  r.centers = init_centers;
   select_d<max_d>(ds.d, [&](auto dim) {
     constexpr int D = decltype(dim)::value;
     r = kmeansCpuGeneric<D>(ds);
@@ -16,7 +17,6 @@ Result kmeansCpu(const Dataset &ds) {
 
 template <int D> Result kmeansCpuGeneric(const Dataset &ds) {
   Result r = Result(ds.k * D, ds.N);
-  r.fill_centers(ds);
   std::vector<double> sums = std::vector<double>(ds.k * D, 0.0);
   std::vector<int> count = std::vector<int>(ds.k, 0);
   for (int i = 0; i < ITERS; i++) {

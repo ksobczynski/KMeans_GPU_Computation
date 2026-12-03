@@ -95,7 +95,7 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
   CUDA_CHECK(cudaMemcpy(d_buf.data(), ds.data.data(),
                         d_buf.count() * sizeof(double),
                         cudaMemcpyHostToDevice));
-  r.fill_centers(ds);
+  // r.fill_centers(ds);
   CUDA_CHECK(cudaMemcpyToSymbol(centroids, r.centers.data(),
                                 (size_t)ds.d * ds.k * sizeof(double)));
   CUDA_CHECK(cudaMemset(d_labels.data(), 0, d_labels.count() * sizeof(int)));
@@ -155,9 +155,10 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
   return r;
 }
 
-Result kmeansGpu1(const Dataset &ds) {
+Result kmeansGpu1(const Dataset &ds, const std::vector<double> &init_centers) {
 
   Result r(ds.k * ds.d, ds.N);
+  r.centers = init_centers;
   select_d<max_d>(ds.d, [&](auto dim) {
     constexpr int D = decltype(dim)::value;
     r = kmeansGpuGeneric<D>(ds);

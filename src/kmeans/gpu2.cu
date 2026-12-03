@@ -111,17 +111,20 @@ void new_centroids(const thrust::device_vector<double> &d_data,
       k * d * sizeof(double), 0, cudaMemcpyDeviceToDevice));
 }
 
-template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
+template <int D>
+Result kmeansGpuGeneric(const Dataset &ds,
+                        const std::vector<double> &init_centers) {
   Timer t("Host to device copying");
   thrust::device_vector<double> d_data(ds.data.begin(), ds.data.end());
   thrust::device_vector<int> d_labels(ds.N, 0);
   thrust::device_vector<int> new_labels(ds.N, 0);
   thrust::device_vector<int> keys(ds.N, 0);
 
-  std::vector<double> h_centroids(ds.k * D);
-  for (int c = 0; c < ds.k; c++)
-    for (int j = 0; j < D; j++)
-      h_centroids[c * D + j] = ds.data[j * ds.N + c];
+  std::vector<double> h_centroids;
+  h_centroids = init_centers;
+  // for (int c = 0; c < ds.k; c++)
+  //   for (int j = 0; j < D; j++)
+  //     h_centroids[c * D + j] = ds.data[j * ds.N + c];
 
   thrust::device_vector<double> d_centroids(h_centroids.begin(),
                                             h_centroids.end());
@@ -160,12 +163,13 @@ template <int D> Result kmeansGpuGeneric(const Dataset &ds) {
   return r;
 }
 
-Result kmeansGpu2(const Dataset &ds) {
+Result kmeansGpu2(const Dataset &ds, const std::vector<double> &init_centers) {
 
   Result r(ds.k * ds.d, ds.N);
+  r.centers = init_centers;
   select_d<max_d>(ds.d, [&](auto dim) {
     constexpr int D = decltype(dim)::value;
-    r = kmeansGpuGeneric<D>(ds);
+    r = kmeansGpuGeneric<D>(ds, init_centers);
   });
   return r;
 }
