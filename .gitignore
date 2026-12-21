@@ -1,9 +1,11 @@
 .vscode/
 *.o
-data/
 KMeans
 KMeanspp
 .clangd
 src/output/*
 tests/
 prof*
+results/
+data/
+src/data/
